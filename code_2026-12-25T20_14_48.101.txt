@@ -1,0 +1,1812 @@
+--[[
+    UN REALM ULTIMATE V2
+    Authoring Edition
+    ServerScriptService / Script
+
+    Character: UnethicalNetworks730
+    Theme: Dreamcore / Ambient
+]]
+
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local ServerStorage = game:GetService("ServerStorage")
+local SoundService = game:GetService("SoundService")
+local Debris = game:GetService("Debris")
+
+assert(RunService:IsServer(), "Server deployment required")
+
+--------------------------------------------------
+-- CONFIGURATION
+--------------------------------------------------
+
+local CONFIG = {
+    Name = "UN_Realm_V2",
+
+    Username = "UnethicalNetworks730",
+
+    Logo = "rbxassetid://72535504010771",
+
+    Size = 1024,
+    WallHeight = 180,
+
+    GiantHeight = 100,
+    BossHeight = 8,
+
+    FormationRows = 6,
+    FormationColumns = 8,
+
+    Welcome = "Welcome to the UN Realm.\nYou have been here before.",
+
+    MusicVolume = 0.5,
+    MusicSpeed = 0.85
+}
+
+local V = Vector3.new
+local F = CFrame.new
+local A = CFrame.Angles
+local RGB = Color3.fromRGB
+local PI = math.pi
+
+local Smooth = Enum.Material.SmoothPlastic
+local Neon = Enum.Material.Neon
+local Wood = Enum.Material.WoodPlanks
+local Metal = Enum.Material.Metal
+
+local Color = {
+    Black = RGB(10, 11, 17),
+    White = RGB(245, 245, 245),
+    Purple = RGB(195, 34, 207),
+    Cyan = RGB(34, 255, 218),
+    Red = RGB(243, 28, 42),
+    Grass = RGB(68, 147, 49),
+    Orange = RGB(184, 111, 59),
+    Green = RGB(116, 192, 73),
+    Gray = RGB(148, 151, 173),
+    DarkMetal = RGB(40, 43, 55),
+    Navy = RGB(18, 30, 53),
+    Brown = RGB(107, 76, 57),
+    DarkBrown = RGB(52, 35, 29),
+    Yellow = RGB(255, 217, 42)
+}
+
+--------------------------------------------------
+-- AUTHORIZED SCENE ORIGIN
+--------------------------------------------------
+
+local spawnPoint = workspace:FindFirstChild("RealmSpawn")
+
+assert(
+    spawnPoint and spawnPoint:IsA("SpawnLocation"),
+    "Create a SpawnLocation named RealmSpawn first"
+)
+
+if workspace:FindFirstChild(CONFIG.Name) then
+    warn("Realm already exists")
+    return
+end
+
+local spawnPosition =
+    spawnPoint.Position + V(0, spawnPoint.Size.Y / 2, 0)
+
+local look = spawnPoint.CFrame.LookVector
+local forward = V(look.X, 0, look.Z)
+
+if forward.Magnitude < 0.01 then
+    forward = V(0, 0, -1)
+end
+
+local Origin = CFrame.lookAt(
+    spawnPosition,
+    spawnPosition + forward.Unit
+)
+
+local Scene = Instance.new("Model")
+Scene.Name = CONFIG.Name
+
+--------------------------------------------------
+-- BUILDING ENGINE
+--------------------------------------------------
+
+local totalParts = 0
+
+local function group(name, parent)
+    local model = Instance.new("Model")
+    model.Name = name
+    model.Parent = parent or Scene
+    return model
+end
+
+local function part(parent, name, cf, size, color, material, solid, shape)
+
+    local p = Instance.new("Part")
+
+    p.Name = name
+    p.Anchored = true
+    p.CanCollide = solid == true
+    p.CanTouch = false
+
+    if shape then
+        p.Shape = shape
+    end
+
+    p.Size = size
+    p.CFrame = cf
+    p.Color = color
+    p.Material = material or Smooth
+
+    p.TopSurface = Enum.SurfaceType.Smooth
+    p.BottomSurface = Enum.SurfaceType.Smooth
+
+    p.Parent = parent
+
+    totalParts += 1
+
+    return p
+end
+
+local function block(parent, x, y, z, w, h, d, color, material)
+    return part(
+        parent,
+        "Block",
+        Origin * F(x, y, z),
+        V(w, h, d),
+        color,
+        material,
+        true
+    )
+end
+
+local function decal(p, face, image)
+    local d = Instance.new("Decal")
+
+    d.Name = "UN_Logo"
+    d.Face = face
+    d.Texture = image or CONFIG.Logo
+    d.Transparency = 0
+    d.Parent = p
+
+    return d
+end
+
+local function textSurface(p, text, color)
+    local gui = Instance.new("SurfaceGui")
+
+    gui.Face = Enum.NormalId.Front
+    gui.CanvasSize = Vector2.new(600, 180)
+    gui.LightInfluence = 0
+    gui.Parent = p
+
+    local label = Instance.new("TextLabel")
+
+    label.Size = UDim2.fromScale(1, 1)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextScaled = true
+    label.TextColor3 = color
+    label.Font = Enum.Font.GothamBold
+    label.Parent = gui
+
+    return gui
+end
+
+--------------------------------------------------
+-- REALM FOUNDATION
+--------------------------------------------------
+
+local Environment = group("Environment")
+
+local ground = block(
+    Environment,
+    0, -1.05, 0,
+    CONFIG.Size, 2, CONFIG.Size,
+    Color.Grass,
+    Enum.Material.Grass
+)
+
+ground.Name = "RealmGround"
+
+--------------------------------------------------
+-- PERIMETER WALLS
+--------------------------------------------------
+
+local half = CONFIG.Size / 2
+
+for i = 0, 3 do
+
+    local rotation = A(0, i * PI / 2, 0)
+
+    part(
+        Environment,
+        "OuterWall",
+        Origin * rotation
+            * F(0, CONFIG.WallHeight / 2, half),
+
+        V(CONFIG.Size, CONFIG.WallHeight, 6),
+
+        Color.Orange,
+        Smooth,
+        true
+    )
+
+    part(
+        Environment,
+        "WallTrim",
+        Origin * rotation
+            * F(0, CONFIG.WallHeight, half),
+
+        V(CONFIG.Size, 3, 7),
+
+        Color.Green,
+        Smooth,
+        true
+    )
+end
+
+--------------------------------------------------
+-- DREAMCORE SKY BACKDROP
+--------------------------------------------------
+
+local Sky = group("DreamcoreSky")
+
+for i = 0, 3 do
+
+    local rotation = A(0, i * PI / 2, 0)
+
+    local panel = part(
+        Sky,
+        "SkyPanel",
+
+        Origin * rotation
+            * F(0, CONFIG.WallHeight + 300, half),
+
+        V(CONFIG.Size, 600, 1),
+
+        RGB(18, 8, 48),
+        Smooth,
+        false
+    )
+
+    panel.CastShadow = false
+
+    local gui = Instance.new("SurfaceGui")
+    gui.Face = Enum.NormalId.Front
+    gui.CanvasSize = Vector2.new(1024, 600)
+    gui.LightInfluence = 0
+    gui.Parent = panel
+
+    local bg = Instance.new("Frame")
+    bg.Size = UDim2.fromScale(1, 1)
+    bg.BorderSizePixel = 0
+    bg.BackgroundColor3 = Color.White
+    bg.Parent = gui
+
+    local gradient = Instance.new("UIGradient")
+
+    gradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, RGB(8, 5, 28)),
+        ColorSequenceKeypoint.new(0.35, RGB(42, 13, 105)),
+        ColorSequenceKeypoint.new(0.65, RGB(47, 35, 160)),
+        ColorSequenceKeypoint.new(1, RGB(18, 64, 145))
+    })
+
+    gradient.Rotation = 90
+    gradient.Parent = bg
+
+    local logo = Instance.new("ImageLabel")
+
+    logo.AnchorPoint = Vector2.new(0.5, 0.5)
+    logo.Position = UDim2.fromScale(0.5, 0.48)
+    logo.Size = UDim2.fromOffset(300, 300)
+
+    logo.BackgroundTransparency = 1
+    logo.Image = CONFIG.Logo
+    logo.ImageTransparency = 0.12
+    logo.ScaleType = Enum.ScaleType.Fit
+    logo.Parent = bg
+
+    local random = Random.new(100 + i)
+
+    for j = 1, 60 do
+        local star = Instance.new("Frame")
+
+        star.BorderSizePixel = 0
+
+        star.Position = UDim2.fromScale(
+            random:NextNumber(),
+            random:NextNumber()
+        )
+
+        local size = random:NextInteger(1, 3)
+
+        star.Size = UDim2.fromOffset(size, size)
+        star.BackgroundColor3 = Color.White
+        star.BackgroundTransparency =
+            random:NextNumber(0.25, 0.8)
+
+        star.Parent = bg
+    end
+end
+
+local ceiling = block(
+    Sky,
+    0, CONFIG.WallHeight + 602, 0,
+    CONFIG.Size, 4, CONFIG.Size,
+    RGB(8, 5, 28),
+    Smooth
+)
+
+ceiling.CanCollide = false
+ceiling.CastShadow = false
+
+--------------------------------------------------
+-- CHARACTER FACE GRAPHIC
+--------------------------------------------------
+
+local function awesomeFace(torso)
+
+    local gui = Instance.new("SurfaceGui")
+
+    gui.Name = "AwesomeFace"
+    gui.Face = Enum.NormalId.Front
+    gui.CanvasSize = Vector2.new(400, 400)
+    gui.LightInfluence = 0
+    gui.Parent = torso
+
+    local function circle(parent, x, y, w, h, color)
+
+        local frame = Instance.new("Frame")
+
+        frame.Position = UDim2.fromOffset(x, y)
+        frame.Size = UDim2.fromOffset(w, h)
+
+        frame.BackgroundColor3 = color
+        frame.BorderSizePixel = 0
+        frame.Parent = parent
+
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(1, 0)
+        corner.Parent = frame
+
+        return frame
+    end
+
+    circle(gui, 10, 10, 380, 380, Color.Black)
+    circle(gui, 23, 23, 354, 354, RGB(255, 222, 88))
+
+    for _, x in ipairs({69, 218}) do
+        circle(gui, x, 90, 105, 100, Color.Black)
+        circle(gui, x + 9, 99, 87, 83, Color.White)
+        circle(gui, x + 60, 103, 32, 32, Color.Black)
+    end
+
+    local mouth = Instance.new("Frame")
+
+    mouth.Position = UDim2.fromOffset(70, 217)
+    mouth.Size = UDim2.fromOffset(260, 130)
+    mouth.BackgroundTransparency = 1
+    mouth.ClipsDescendants = true
+    mouth.Parent = gui
+
+    circle(mouth, 0, -130, 260, 260, Color.Black)
+    circle(mouth, 12, -118, 236, 236, RGB(132, 27, 61))
+    circle(mouth, 100, 70, 100, 43, RGB(255, 171, 207))
+end
+
+--------------------------------------------------
+-- GERMAN FEDORA
+--------------------------------------------------
+
+local function createFedora(model)
+
+    local function cylinder(name, y, diameter, height, color)
+
+        return part(
+            model,
+            name,
+
+            F(0, y, 0) * A(0, 0, PI / 2),
+
+            V(height, diameter, diameter),
+
+            color,
+            Smooth,
+            false,
+            Enum.PartType.Cylinder
+        )
+    end
+
+    cylinder("Brim", 5.03, 2.18, 0.12, RGB(46, 30, 27))
+
+    cylinder("Crown", 5.32, 1.58, 0.57, RGB(46, 33, 30))
+
+    cylinder("HatBand", 5.16, 1.63, 0.21, RGB(155, 25, 27))
+
+    part(
+        model,
+        "FlagPole",
+        F(-0.72, 5.69, 0),
+        V(0.035, 0.85, 0.035),
+        RGB(150, 101, 50),
+        Smooth,
+        false
+    )
+
+    local flagColors = {
+        Color.Black,
+        RGB(209, 18, 28),
+        RGB(255, 194, 25)
+    }
+
+    for i, color in ipairs(flagColors) do
+
+        part(
+            model,
+            "FlagStripe",
+            F(-0.94, 6.05 - (i - 1) * 0.09, 0),
+            V(0.44, 0.09, 0.04),
+            color,
+            Smooth,
+            false
+        )
+    end
+end
+
+--------------------------------------------------
+-- FIXED R6 CHARACTER ENGINE
+--------------------------------------------------
+
+local function makeCharacter(name, height, targetCF, kind)
+
+    local model = group(name)
+
+    local dummy = kind == "Dummy"
+    local giant = kind == "Giant"
+
+    local bodyColor = dummy and Color.Purple or Color.Black
+    local chestColor = dummy and Color.Purple or Color.White
+
+    local function body(name, cf, size, color)
+        return part(
+            model, name, cf, size, color, Smooth, false
+        )
+    end
+
+    local torso = body(
+        "Torso",
+        F(0, 3, 0),
+        V(2, 2, 1),
+        chestColor
+    )
+
+    local head = body(
+        "Head",
+        F(0, 4.5, 0),
+        V(1.3, 1, 1.3),
+        bodyColor
+    )
+
+    local headMesh = Instance.new("SpecialMesh")
+    headMesh.MeshType = Enum.MeshType.Head
+    headMesh.Parent = head
+
+    for _, side in ipairs({-1, 1}) do
+
+        body(
+            side == 1 and "RightLeg" or "LeftLeg",
+            F(side * 0.51, 1, 0),
+            V(0.98, 2, 1),
+            bodyColor
+        )
+
+        local armCF
+
+        if giant and side == 1 then
+
+            armCF =
+                F(1, 3.65, 0)
+                * A(0, 0, math.rad(132))
+                * F(0, -0.85, 0)
+
+        elseif kind == "Boss" then
+
+            armCF =
+                F(side * 1.40, 3.9, 0)
+                * A(0, 0, math.rad(side * 15))
+                * F(0, -0.9, 0)
+
+        else
+
+            armCF = F(side * 1.5, 3, 0)
+        end
+
+        body(
+            side == 1 and "RightArm" or "LeftArm",
+            armCF,
+            V(1, 2, 1),
+            bodyColor
+        )
+    end
+
+    if dummy then
+
+        decal(torso, Enum.NormalId.Front)
+
+    else
+
+        awesomeFace(torso)
+        decal(torso, Enum.NormalId.Back)
+
+        createFedora(model)
+    end
+
+    model.WorldPivot = F(0, 0, 0)
+
+    local _, bounds = model:GetBoundingBox()
+
+    model:ScaleTo(height / bounds.Y)
+    model:PivotTo(targetCF)
+
+    return model
+end
+
+--------------------------------------------------
+-- GIANT STATUE
+--------------------------------------------------
+
+local Pedestal = group("GiantPedestal")
+
+block(
+    Pedestal,
+    0, 1.5, -100,
+    76, 3, 48,
+    Color.Black,
+    Metal
+)
+
+block(
+    Pedestal,
+    0, 2.85, -100,
+    77, 0.25, 49,
+    Color.Purple,
+    Neon
+)
+
+local Giant = makeCharacter(
+    "UN_Giant",
+    CONFIG.GiantHeight,
+    Origin * F(0, 3, -100) * A(0, PI, 0),
+    "Giant"
+)
+
+--------------------------------------------------
+-- UN LOGO FLOOR
+--------------------------------------------------
+
+local Pad = group("UN_LogoPad")
+
+block(
+    Pad,
+    0, 0.15, -30,
+    24.5, 0.3, 24.5,
+    Color.Purple,
+    Neon
+)
+
+local topPad = block(
+    Pad,
+    0, 0.35, -30,
+    24, 0.3, 24,
+    Color.Black,
+    Smooth
+)
+
+decal(topPad, Enum.NormalId.Top)
+
+--------------------------------------------------
+-- MECHANICAL GATE
+--------------------------------------------------
+
+local Gate = group("MechanicalGate")
+
+local G = Origin * CFrame.lookAt(
+    V(105, 0, -90),
+    V(0, 0, 0)
+)
+
+local function gatePart(name, cf, size, color, material)
+
+    return part(
+        Gate,
+        name,
+        G * cf,
+        size,
+        color,
+        material,
+        false
+    )
+end
+
+gatePart(
+    "Core",
+    F(0, 8, 2),
+    V(28, 16, 8),
+    Color.DarkMetal,
+    Metal
+)
+
+for _, side in ipairs({-1, 1}) do
+
+    gatePart(
+        "Armor",
+        F(side * 14, 8.5, 1),
+        V(4, 17, 10),
+        Color.Black,
+        Metal
+    )
+
+    gatePart(
+        "Neon",
+        F(side * 12, 8.5, -4.1),
+        V(0.4, 17, 0.5),
+        Color.Cyan,
+        Neon
+    )
+
+    for j = 1, 8 do
+
+        gatePart(
+            "ArmorDetail",
+
+            F(side * 14, 1.8 * j, -4.2)
+                * A(0, 0, math.rad(side * 15)),
+
+            V(3, 0.25, 0.45),
+
+            Color.Cyan,
+            Neon
+        )
+    end
+end
+
+gatePart(
+    "UpperNeon",
+    F(0, 17, -4),
+    V(24.5, 0.45, 0.5),
+    Color.Cyan,
+    Neon
+)
+
+--------------------------------------------------
+-- BOSS
+--------------------------------------------------
+
+local BossBase = G * F(0, 3, -10)
+
+local Boss = makeCharacter(
+    "UN_Boss",
+    CONFIG.BossHeight,
+    BossBase,
+    "Boss"
+)
+
+local outline = Instance.new("Highlight")
+
+outline.Adornee = Boss
+outline.FillTransparency = 1
+outline.OutlineTransparency = 0
+outline.OutlineColor = Color.Red
+outline.DepthMode = Enum.HighlightDepthMode.Occluded
+outline.Parent = Boss
+
+local bossHead = Boss:FindFirstChild("Head")
+local bossTorso = Boss:FindFirstChild("Torso")
+
+--------------------------------------------------
+-- FIXED BOSS NAMEPLATE
+--------------------------------------------------
+
+local nameplate = Instance.new("BillboardGui")
+
+nameplate.Name = "BossNameplate"
+nameplate.Adornee = bossHead
+nameplate.Size = UDim2.fromScale(10, 1.8)
+nameplate.StudsOffsetWorldSpace = V(0, 3.3, 0)
+nameplate.MaxDistance = 85
+nameplate.AlwaysOnTop = false
+nameplate.Parent = bossHead
+
+local nameText = Instance.new("TextLabel")
+
+nameText.Size = UDim2.fromScale(1, 0.58)
+nameText.BackgroundTransparency = 1
+nameText.Text = CONFIG.Username
+nameText.TextColor3 = Color.White
+nameText.TextStrokeTransparency = 0.3
+nameText.Font = Enum.Font.GothamBold
+nameText.TextScaled = true
+nameText.Parent = nameplate
+
+local bar = Instance.new("Frame")
+
+bar.Size = UDim2.fromScale(0.82, 0.2)
+bar.Position = UDim2.fromScale(0.09, 0.69)
+bar.BorderSizePixel = 0
+bar.BackgroundColor3 = Color.Black
+bar.Parent = nameplate
+
+local health = Instance.new("Frame")
+
+health.Size = UDim2.fromScale(0.97, 0.75)
+health.Position = UDim2.fromScale(0.015, 0.125)
+health.BorderSizePixel = 0
+health.BackgroundColor3 = Color.Red
+health.Parent = bar
+
+--------------------------------------------------
+-- BREATHING LIGHT
+--------------------------------------------------
+
+local light = Instance.new("PointLight")
+
+light.Color = Color.Cyan
+light.Range = 22
+light.Brightness = 0.7
+light.Shadows = false
+light.Parent = bossTorso
+
+local pulse = TweenService:Create(
+    light,
+
+    TweenInfo.new(
+        1.5,
+        Enum.EasingStyle.Sine,
+        Enum.EasingDirection.InOut,
+        -1,
+        true
+    ),
+
+    {Brightness = 2.5}
+)
+
+--------------------------------------------------
+-- PARTICLES
+--------------------------------------------------
+
+local particles = Instance.new("ParticleEmitter")
+
+particles.Name = "DreamParticles"
+
+particles.Texture =
+    "rbxasset://textures/particles/sparkles_main.dds"
+
+particles.Color = ColorSequence.new(
+    RGB(65, 255, 230),
+    RGB(70, 175, 255)
+)
+
+particles.Rate = 7
+particles.Lifetime = NumberRange.new(2, 4)
+particles.Speed = NumberRange.new(1.5, 3.5)
+particles.SpreadAngle = Vector2.new(70, 70)
+particles.LightEmission = 1
+particles.Acceleration = V(0, 0.8, 0)
+
+particles.Size = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0.2),
+    NumberSequenceKeypoint.new(0.5, 0.65),
+    NumberSequenceKeypoint.new(1, 0)
+})
+
+particles.Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0.1),
+    NumberSequenceKeypoint.new(0.7, 0.3),
+    NumberSequenceKeypoint.new(1, 1)
+})
+
+particles.Parent = bossTorso
+
+--------------------------------------------------
+-- EIGHT MECHANICAL TENTACLES
+--------------------------------------------------
+
+local Tentacles = group("MechanicalTentacles")
+local movingArms = {}
+
+for i = 1, 8 do
+
+    local arm = group("Tentacle_" .. i, Tentacles)
+
+    local x = (i - 4.5) * 3.3
+
+    local base =
+        G * F(x, 0.9, -4)
+        * A(0, math.rad(-x * 2), 0)
+
+    local current = base
+
+    for j = 1, 6 do
+
+        local bend = math.sin(i + j * 0.7) * 0.18
+
+        current = current * A(0, bend, 0)
+
+        part(
+            arm,
+            "Segment_" .. j,
+            current * F(0, 0, -1.5),
+            V(1.6, 1.5, 3),
+            Color.DarkMetal,
+            Metal,
+            false
+        )
+
+        part(
+            arm,
+            "NeonBand_" .. j,
+            current * F(0, 0, -2.88),
+            V(1.65, 1.55, 0.14),
+            Color.Cyan,
+            Neon,
+            false
+        )
+
+        current = current * F(0, 0, -3)
+    end
+
+    part(
+        arm,
+        "GlowingTip",
+        current,
+        V(1.65, 1.55, 0.4),
+        Color.Cyan,
+        Neon,
+        false
+    )
+
+    arm.WorldPivot = base
+
+    table.insert(movingArms, {
+        Model = arm,
+        Base = base,
+        Phase = i * 0.8
+    })
+end
+
+--------------------------------------------------
+-- PURPLE FORMATION
+--------------------------------------------------
+
+local Formation = group("UN_Formation")
+
+for row = 0, CONFIG.FormationRows - 1 do
+
+    for column = 0, CONFIG.FormationColumns - 1 do
+
+        local offsetX =
+            (column - (CONFIG.FormationColumns - 1) / 2) * 6
+
+        local dummy = makeCharacter(
+            "UN_Dummy_" .. row .. "_" .. column,
+            5,
+
+            G * F(
+                offsetX,
+                0,
+                -34 - row * 6
+            ),
+
+            "Dummy"
+        )
+
+        dummy.Parent = Formation
+    end
+end
+
+--------------------------------------------------
+-- MAZE
+--------------------------------------------------
+
+local Maze = group("GrayMaze")
+
+local blueprint = {
+    "#########..##########",
+    "#......#...#........#",
+    "#......#...#........#",
+    "#..#####...#######..#",
+    "#...................#",
+    "#...................#",
+    "########..########..#",
+    "#..#...#.......#....#",
+    "#..#...#.......#....#",
+    "#..#..#######..#.####",
+    "#..#..#.....#..#.#..#",
+    "#..#..#.....#..###..#",
+    "#..#..#..#..#.......#",
+    "#..#..#..#..####....#",
+    "#..#.....#.....#.#..#",
+    "#..#.....#.....#.#..#",
+    "#..##########..#.#..#",
+    "#...........#..###..#",
+    "#...................#",
+    "#...................#",
+    "##########..#########"
+}
+
+local mazeX = -210
+local mazeZ = -155
+local cell = 10
+
+block(
+    Maze,
+    mazeX, 0.1, mazeZ,
+    210, 0.4, 210,
+    RGB(168, 169, 190),
+    Smooth
+)
+
+for row, line in ipairs(blueprint) do
+
+    for first, after in line:gmatch("()#+()") do
+
+        local width = after - first
+
+        local center =
+            ((first + after - 1) / 2 - 11) * cell
+
+        block(
+            Maze,
+
+            mazeX + center,
+            16.3,
+            mazeZ + (row - 11) * cell,
+
+            width * cell,
+            32,
+            cell,
+
+            Color.Gray,
+            Smooth
+        )
+    end
+end
+
+--------------------------------------------------
+-- CLASSIC TREES
+--------------------------------------------------
+
+local Trees = group("Trees")
+
+local function createTree(x, z, scale)
+
+    block(
+        Trees,
+        x, 7 * scale, z,
+        2.5 * scale, 14 * scale, 2.5 * scale,
+        RGB(122, 65, 28),
+        Wood
+    )
+
+    part(
+        Trees,
+        "Leaves",
+        Origin * F(x, 19 * scale, z),
+        V(17, 17, 17) * scale,
+        RGB(57, 159, 71),
+        Smooth,
+        false,
+        Enum.PartType.Ball
+    )
+end
+
+for i = -4, 4 do
+
+    createTree(i * 45, 85, 1.3)
+    createTree(i * 45, 150, 1.1)
+end
+
+createTree(-55, -60, 1.6)
+createTree(55, -65, 1.6)
+createTree(240, -105, 1.8)
+createTree(310, -130, 2)
+
+--------------------------------------------------
+-- TREEHOUSE
+--------------------------------------------------
+
+local TreeHouse = group("TreeHouse")
+
+local tx = 275
+local tz = -160
+
+local function house(x, y, z, w, h, d, color)
+
+    return block(
+        TreeHouse,
+        tx + x, y, tz + z,
+        w, h, d,
+        color,
+        Wood
+    )
+end
+
+for _, x in ipairs({-13, 13}) do
+    for _, z in ipairs({-10, 10}) do
+
+        house(
+            x, 9, z,
+            1.6, 18, 1.6,
+            Color.DarkBrown
+        )
+    end
+end
+
+house(
+    -5, 18, 0,
+    42, 1.4, 25,
+    Color.Brown
+)
+
+for i = 0, 11 do
+
+    local y = 19.5 + i * 1.25
+
+    house(
+        0, y, -10,
+        28, 1.2, 0.8,
+        Color.Brown
+    )
+
+    house(
+        14, y, 0,
+        0.8, 1.2, 20,
+        Color.Brown
+    )
+
+    if i >= 3 and i <= 9 then
+
+        house(
+            -10, y, 10,
+            8, 1.2, 0.8,
+            Color.Brown
+        )
+
+        house(
+            10, y, 10,
+            8, 1.2, 0.8,
+            Color.Brown
+        )
+
+    else
+
+        house(
+            0, y, 10,
+            28, 1.2, 0.8,
+            Color.Brown
+        )
+    end
+
+    if i < 7 then
+
+        house(
+            -14, y, -6,
+            0.8, 1.2, 8,
+            Color.Brown
+        )
+
+        house(
+            -14, y, 6,
+            0.8, 1.2, 8,
+            Color.Brown
+        )
+
+    else
+
+        house(
+            -14, y, 0,
+            0.8, 1.2, 20,
+            Color.Brown
+        )
+    end
+end
+
+for i = -2, 2 do
+
+    house(
+        i * 2.6, 27, 10,
+        0.35, 9, 0.6,
+        Color.DarkBrown
+    )
+end
+
+for i = -1, 1 do
+
+    house(
+        0, 27 + i * 3, 10,
+        12, 0.35, 0.6,
+        Color.DarkBrown
+    )
+end
+
+for _, side in ipairs({-1, 1}) do
+
+    part(
+        TreeHouse,
+        "Roof",
+
+        Origin
+            * F(tx, 38, tz + side * 6)
+            * A(math.rad(side * 30), 0, 0),
+
+        V(33, 1.1, 15),
+
+        Color.DarkBrown,
+        Wood,
+        true
+    )
+end
+
+for i = 0, 10 do
+
+    house(
+        -25 + i, 21, 11,
+        0.35, 5, 0.35,
+        Color.DarkBrown
+    )
+end
+
+house(
+    -20, 23.5, 11,
+    11, 0.5, 0.6,
+    Color.DarkBrown
+)
+
+for i = 1, 18 do
+
+    house(
+        -20, i, 30 - i,
+        6, 1, 1.3,
+        Color.Brown
+    )
+end
+
+createTree(tx - 8, tz - 13, 2.8)
+
+--------------------------------------------------
+-- CASTLE
+--------------------------------------------------
+
+local Castle = group("Castle")
+
+local cx = 185
+local cz = -260
+
+local function castleBlock(x, y, z, w, h, d, color)
+
+    return block(
+        Castle,
+        cx + x, y, cz + z,
+        w, h, d,
+        color,
+        Smooth
+    )
+end
+
+castleBlock(0, 7, -45, 140, 14, 4, Color.Gray)
+
+for _, side in ipairs({-1, 1}) do
+
+    castleBlock(
+        side * 70, 7, 0,
+        4, 14, 90,
+        Color.Gray
+    )
+
+    castleBlock(
+        side * 42, 7, 45,
+        56, 14, 4,
+        Color.Gray
+    )
+
+    for _, z in ipairs({-45, 45}) do
+
+        castleBlock(
+            side * 70, 16, z,
+            17, 32, 17,
+            Color.Gray
+        )
+
+        castleBlock(
+            side * 70, 31, z,
+            19, 2, 19,
+            Color.Navy
+        )
+
+        for i = -2, 2 do
+
+            castleBlock(
+                side * 70 + i * 4, 34, z + 8,
+                2.5, 4, 3,
+                Color.White
+            )
+        end
+    end
+end
+
+for i = -11, 11 do
+
+    castleBlock(
+        i * 6, 15.5, -45,
+        3, 3, 4,
+        Color.White
+    )
+
+    if math.abs(i) > 2 then
+
+        castleBlock(
+            i * 6, 15.5, 45,
+            3, 3, 4,
+            Color.White
+        )
+    end
+end
+
+--------------------------------------------------
+-- PLAYGROUND
+--------------------------------------------------
+
+local Playground = group("Playground")
+
+block(
+    Playground,
+    350, 0.15, -30,
+    145, 0.5, 115,
+    RGB(239, 218, 164),
+    Enum.Material.Sand
+)
+
+for i = 0, 1 do
+
+    local x = 307 + i * 40
+
+    for _, side in ipairs({-1, 1}) do
+
+        block(
+            Playground,
+            x + side * 13, 8, -35,
+            0.7, 16, 0.7,
+            Color.Yellow,
+            Metal
+        )
+    end
+
+    block(
+        Playground,
+        x, 16, -35,
+        27, 0.7, 0.7,
+        Color.Yellow,
+        Metal
+    )
+
+    for j = -1, 1 do
+
+        local seatX = x + j * 8
+
+        block(
+            Playground,
+            seatX, 3, -35,
+            5, 0.5, 2.2,
+            Color.Black,
+            Smooth
+        )
+
+        for _, side in ipairs({-1, 1}) do
+
+            block(
+                Playground,
+                seatX + side * 2, 9.5, -35,
+                0.12, 13, 0.12,
+                Color.Gray,
+                Metal
+            )
+        end
+    end
+end
+
+for _, x in ipairs({380, 396}) do
+
+    for _, z in ipairs({-45, -29}) do
+
+        block(
+            Playground,
+            x, 8, z,
+            1, 16, 1,
+            Color.Yellow,
+            Metal
+        )
+    end
+end
+
+block(
+    Playground,
+    388, 10, -37,
+    18, 1, 18,
+    RGB(35, 140, 225),
+    Smooth
+)
+
+part(
+    Playground,
+    "Slide",
+
+    Origin * F(388, 5.3, -17)
+        * A(math.rad(25), 0, 0),
+
+    V(7, 0.7, 24),
+
+    RGB(40, 157, 235),
+    Smooth,
+    true
+)
+
+--------------------------------------------------
+-- RESTAURANT DISTRICT
+--------------------------------------------------
+
+local Restaurants = group("RestaurantDistrict")
+
+local function restaurant(x, z, primary, title)
+
+    local model = group(title, Restaurants)
+
+    local function r(dx, y, dz, w, h, d, color, material)
+
+        return block(
+            model,
+            x + dx, y, z + dz,
+            w, h, d, color, material
+        )
+    end
+
+    r(0, 0.4, 0, 110, 1, 75, Color.White)
+
+    r(0, 12, -37, 110, 24, 1, primary)
+
+    for _, side in ipairs({-1, 1}) do
+
+        r(
+            side * 54.5, 12, 0,
+            1, 24, 74,
+            primary
+        )
+    end
+
+    r(0, 24, 0, 113, 2, 78, Color.Gray)
+
+    r(0, 20, 37, 110, 8, 2, primary)
+
+    for i = -5, 5 do
+
+        if i ~= 0 then
+
+            local glass = r(
+                i * 9.5, 8.5, 37,
+                9.2, 15, 0.5,
+                RGB(151, 207, 228),
+                Enum.Material.Glass
+            )
+
+            glass.Transparency = 0.45
+
+            r(
+                i * 9.5 + 4.6, 8.5, 37,
+                0.35, 15, 0.65,
+                Color.Black
+            )
+        end
+    end
+
+    local sign = part(
+        model,
+        "RestaurantSign",
+
+        Origin * F(x, 20, z + 38.1)
+            * A(0, PI, 0),
+
+        V(54, 6, 0.25),
+
+        primary,
+        Smooth,
+        false
+    )
+
+    textSurface(sign, title, Color.White)
+
+    r(
+        -15, 3, -17,
+        51, 5, 6,
+        Color.Brown,
+        Wood
+    )
+
+    r(
+        -15, 5.7, -17,
+        52, 0.5, 6.5,
+        Color.White
+    )
+
+    for i = 0, 2 do
+
+        r(
+            -31 + i * 14, 6.7, -17,
+            4, 2, 2,
+            Color.Black
+        )
+
+        local menu = part(
+            model,
+            "Menu",
+
+            Origin
+                * F(x - 31 + i * 16, 14, z - 29)
+                * A(0, PI, 0),
+
+            V(15, 7, 0.4),
+
+            Color.White,
+            Smooth,
+            false
+        )
+
+        local menuNames = {
+            "BURGERS",
+            "DRINKS",
+            "DESSERTS"
+        }
+
+        textSurface(menu, menuNames[i + 1], Color.Black)
+    end
+
+    for i = 0, 3 do
+
+        for j = 0, 1 do
+
+            local dx = -35 + i * 22
+            local dz = 5 + j * 18
+
+            r(
+                dx, 3, dz,
+                8, 0.5, 6,
+                Color.Brown,
+                Wood
+            )
+
+            r(
+                dx, 1.7, dz,
+                1, 3, 1,
+                Color.DarkBrown,
+                Wood
+            )
+
+            for _, side in ipairs({-1, 1}) do
+
+                r(
+                    dx + side * 5, 1.8, dz,
+                    3, 0.45, 3,
+                    Color.Brown,
+                    Wood
+                )
+
+                r(
+                    dx + side * 6.4, 3, dz,
+                    0.4, 3, 3,
+                    Color.Brown,
+                    Wood
+                )
+            end
+        end
+    end
+
+    for i = 0, 3 do
+
+        r(
+            -30 + i * 18, 27, -12,
+            8, 4, 8,
+            Color.Gray,
+            Metal
+        )
+    end
+end
+
+restaurant(
+    -350, -390,
+    RGB(179, 150, 81),
+    "McDonald's"
+)
+
+restaurant(
+    -205, -390,
+    RGB(193, 40, 40),
+    "McCafe"
+)
+
+restaurant(
+    -60, -390,
+    RGB(208, 70, 73),
+    "McDonald's"
+)
+
+--------------------------------------------------
+-- ROADS AND PARKING
+--------------------------------------------------
+
+local Roads = group("Roads")
+
+block(
+    Roads,
+    -205, 0.06, -304,
+    440, 0.2, 64,
+    RGB(96, 99, 110),
+    Smooth
+)
+
+for i = 0, 26 do
+
+    block(
+        Roads,
+        -405 + i * 15, 0.19, -302,
+        0.4, 0.08, 25,
+        Color.White,
+        Smooth
+    )
+end
+
+for i = 0, 8 do
+
+    local x = -400 + i * 48
+
+    block(
+        Roads,
+        x, 9, -268,
+        0.6, 18, 0.6,
+        Color.Black,
+        Metal
+    )
+
+    block(
+        Roads,
+        x, 18, -271,
+        0.6, 0.6, 6,
+        Color.Black,
+        Metal
+    )
+
+    block(
+        Roads,
+        x, 17.5, -274,
+        2, 0.5, 3,
+        RGB(255, 239, 190),
+        Neon
+    )
+end
+
+--------------------------------------------------
+-- CLIMBING TOWER
+--------------------------------------------------
+
+local Tower = group("ClimbingTower")
+
+local towerX = 135
+local towerZ = -380
+
+for level = 0, 4 do
+
+    local y = level * 20
+
+    for _, x in ipairs({-15, 15}) do
+        for _, z in ipairs({-15, 15}) do
+
+            block(
+                Tower,
+                towerX + x,
+                y + 10,
+                towerZ + z,
+                2, 20, 2,
+                Color.Navy,
+                Metal
+            )
+        end
+    end
+
+    block(
+        Tower,
+        towerX, y + 20, towerZ,
+        34, 1, 34,
+        RGB(196, 222, 238),
+        Smooth
+    )
+
+    for step = 1, 20 do
+
+        block(
+            Tower,
+            towerX - 8 + (level % 2) * 16,
+            y + step,
+            towerZ + 15 - step * 1.5,
+            6, 0.6, 1.6,
+            Color.Yellow,
+            Smooth
+        )
+    end
+end
+
+--------------------------------------------------
+-- FINISH CONSTRUCTION
+--------------------------------------------------
+
+Scene:SetAttribute("GeneratedPartCount", totalParts)
+Scene.Parent = workspace
+
+pulse:Play()
+
+--------------------------------------------------
+-- BOSS AND TENTACLE ANIMATION
+--------------------------------------------------
+
+local elapsed = 0
+local startTime = workspace:GetServerTimeNow()
+
+local animationConnection
+
+animationConnection = RunService.Heartbeat:Connect(function(dt)
+
+    if not Scene.Parent then
+        animationConnection:Disconnect()
+        return
+    end
+
+    elapsed += dt
+
+    if elapsed < 1 / 15 then
+        return
+    end
+
+    elapsed = 0
+
+    local t = workspace:GetServerTimeNow() - startTime
+
+    local hover = math.sin(t * 2.09) * 0.65
+
+    Boss:PivotTo(
+        BossBase * F(0, hover, 0)
+    )
+
+    for _, arm in ipairs(movingArms) do
+
+        local wave =
+            math.sin(t * 1.35 + arm.Phase) * 0.11
+
+        arm.Model:PivotTo(
+            arm.Base * A(0, wave, 0)
+        )
+    end
+end)
+
+--------------------------------------------------
+-- WELCOME MESSAGE
+--------------------------------------------------
+
+local function welcome(player)
+
+    local playerGui =
+        player:WaitForChild("PlayerGui", 15)
+
+    if not playerGui then
+        return
+    end
+
+    if playerGui:FindFirstChild("UN_Welcome") then
+        return
+    end
+
+    local gui = Instance.new("ScreenGui")
+
+    gui.Name = "UN_Welcome"
+    gui.ResetOnSpawn = false
+    gui.Parent = playerGui
+
+    local message = Instance.new("TextLabel")
+
+    message.AnchorPoint = Vector2.new(0.5, 0)
+    message.Position = UDim2.fromScale(0.5, 0.07)
+    message.Size = UDim2.fromScale(0.75, 0.12)
+
+    message.BackgroundTransparency = 1
+    message.TextColor3 = Color.White
+    message.TextStrokeTransparency = 1
+    message.TextTransparency = 1
+
+    message.TextScaled = true
+    message.TextWrapped = true
+    message.Font = Enum.Font.GothamMedium
+    message.Text = CONFIG.Welcome
+    message.Parent = gui
+
+    local constraint = Instance.new("UITextSizeConstraint")
+    constraint.MaxTextSize = 28
+    constraint.Parent = message
+
+    TweenService:Create(
+        message,
+        TweenInfo.new(1.5),
+        {
+            TextTransparency = 0,
+            TextStrokeTransparency = 0.45
+        }
+    ):Play()
+
+    task.delay(6, function()
+
+        if message.Parent then
+
+            TweenService:Create(
+                message,
+                TweenInfo.new(2),
+                {
+                    TextTransparency = 1,
+                    TextStrokeTransparency = 1
+                }
+            ):Play()
+        end
+    end)
+
+    Debris:AddItem(gui, 9)
+end
+
+Players.PlayerAdded:Connect(function(player)
+    task.spawn(welcome, player)
+end)
+
+for _, player in ipairs(Players:GetPlayers()) do
+    task.spawn(welcome, player)
+end
+
+--------------------------------------------------
+-- AUTHORIZED BACKGROUND MUSIC
+--------------------------------------------------
+
+local musicTemplate =
+    ServerStorage:FindFirstChild("RealmMusic")
+
+if musicTemplate and musicTemplate:IsA("Sound") then
+
+    local music = musicTemplate:Clone()
+
+    music.Name = "UN_RealmMusic"
+    music.Looped = true
+
+    music.Volume = 0
+    music.PlaybackSpeed = CONFIG.MusicSpeed
+
+    music.Parent = SoundService
+    music:Play()
+
+    TweenService:Create(
+        music,
+        TweenInfo.new(5),
+        {Volume = CONFIG.MusicVolume}
+    ):Play()
+end
+
+--------------------------------------------------
+-- COMPLETE
+--------------------------------------------------
+
+print("====================================")
+print("UN REALM ULTIMATE V2")
+print("Construction complete")
+print("Parts:", totalParts)
+print("Giant:", CONFIG.GiantHeight)
+print("Formation:", CONFIG.FormationRows
+    * CONFIG.FormationColumns)
+print("====================================")
