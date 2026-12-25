@@ -14,7 +14,6 @@ local ServerStorage = game:GetService("ServerStorage")
 local SoundService = game:GetService("SoundService")
 local Debris = game:GetService("Debris")
 
-assert(RunService:IsServer(), "Server deployment required")
 
 --------------------------------------------------
 -- CONFIGURATION
